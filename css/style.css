@@ -259,3 +259,9 @@ dialog.sheet[open] { display: flex; animation: rise .22s ease-out; }
 .plant-chart { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; font-size: 14px; font-weight: 700; } .plant-chart .plant-pic { width: 58px; margin: 0 auto; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* ------------------------------------------------ tutorial */
+.tut-step { text-align: center; min-height: 210px; } .tut-step h3 { font-size: 20px; margin-bottom: 12px; } .tut-step p { margin: 12px auto 0; max-width: 30ch; line-height: 1.4; }
+.tut-art { display: flex; justify-content: center; align-items: center; gap: 10px; } .tut-art .group { padding: 8px 10px; border-radius: 12px; display: flex; } .tut-art .card.mini { --w: 44px; --step: 32px; }
+.tut-or { font-style: normal; font-weight: 800; color: var(--ink-soft); }
+.tut-dots { display: flex; justify-content: center; gap: 7px; padding-top: 14px; } .tut-dots i { width: 8px; height: 8px; border-radius: 50%; background: #0000002a; } .tut-dots i.on { background: var(--ink); }

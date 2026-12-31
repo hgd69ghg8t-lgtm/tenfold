@@ -6,7 +6,7 @@ import { emblem, wordmark, icon, avatar, plant } from './art.js';
 import { $, dialog, toast, closeDialogs } from './dom.js';
 import { sound, buzz } from './sound.js';
 import { load, save, settings, stats, progress, minis, NO_STATS, saveSettings, saveStats, saveProgress, saveMinis } from './store.js';
-import { openTable, closeTable, table, card } from './table.js';
+import { openTable, closeTable, table, card, backCard } from './table.js';
 import { showWorlds, showMap } from './map.js';
 import * as BlockPop from './blockpop.js';
 import * as MergeGarden from './mergegarden.js';
@@ -83,7 +83,7 @@ async function classicMenu() {
     }),
   });
   if (pick === 'resume') playClassic(saved, false);
-  if (pick === 'new') newClassic(!!saved);
+  if (pick === 'new') { await firstTime(); newClassic(!!saved); }
 }
 async function newClassic(ask) {
   if (ask && !await dialog({ title: 'Start a new game?', body: '<p class="center">The game you have going will be replaced.</p>', buttons: [{ label: 'New game', value: true, main: true }, { label: 'Keep it', value: false }] })) return;
@@ -138,7 +138,7 @@ async function openLevel(index) {
       <p class="center">${L.ladder.length > 1 ? 'Finish every goal, in order, before the others do.' : 'Finish the goal and play out your cards first.'}${gentle ? ' <b>The others are going easy on you.</b>' : ''}</p>`,
     buttons: [{ label: 'Play', value: true, main: true }, { label: 'Back', value: false, quiet: true }],
   });
-  if (go) freshLevel(index);
+  if (go) { await firstTime(); freshLevel(index); }
 }
 const freshLevel = (index) => playLevel(J.startLevel(index, { losses: progress.losses[index] || 0 }), true);
 function playLevel(state, isNew) {
@@ -203,6 +203,45 @@ function playMini(name, exit) {
 }
 
 // ---------------------------------------------------------------- help and settings
+/** A four-card walk-through. Shown once before the first game, and from How to play. */
+function tutorial() {
+  const c = (kind, n, colour) => card(E.CARDS.find((k) => k.kind === kind && (kind !== 'num' || (k.n === n && k.c === colour))).id, { cls: 'mini' });
+  const row = (...list) => `<div class="group">${list.join('')}</div>`;
+  const steps = [
+    ['Collect your goal', `${row(c('num', 7, 'coral'), c('num', 7, 'mint'), c('num', 7, 'violet'))}`, 'Your goal sits above your hand, like <b>Set of 3</b>: three cards with the same number.'],
+    ['Start by drawing', `${row(backCard('mini'))}<i class="tut-or">or</i>${row(c('num', 4, 'amber'))}`, 'Every turn, tap the <b>deck</b> for a surprise or the <b>discard pile</b> for the card you can see.'],
+    ['Lay down, then add on', `${row(c('num', 4, 'amber'), c('num', 5, 'mint'), c('num', 6, 'coral'))}<i class="tut-or">+</i>${row(c('num', 7, 'violet'))}`, 'When <b>Lay down</b> lights up, tap it. After that, tap a spare card and then any glowing group to add it.'],
+    ['Discard to finish', `${row(c('num', 12, 'mint'))}<i class="tut-or">&rarr;</i>${row(c('skip'))}${row(c('wild'))}`, 'End each turn by tapping a card, then <b>Discard</b>. Empty your hand first to win. A <b>Wild</b> is any card; a <b>Skip</b> makes someone miss a turn.'],
+  ];
+  save('tutorialSeen', true);
+  return dialog({
+    title: 'Quick tutorial',
+    cls: 'tut',
+    body: '<div class="tut-step" aria-live="polite"></div><div class="tut-dots" aria-hidden="true"></div>',
+    onMount: (el, close) => {
+      let i = 0;
+      const bar = el.querySelector('.sheet-buttons');
+      const draw = () => {
+        const [head, art, text] = steps[i];
+        el.querySelector('.tut-step').innerHTML = `<h3>${i + 1}. ${head}</h3><div class="tut-art">${art}</div><p>${text}</p>`;
+        el.querySelector('.tut-dots').innerHTML = steps.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+        const last = i === steps.length - 1;
+        bar.innerHTML = `<button class="btn main" data-t="next">${last ? 'Let’s play' : 'Next'}</button><button class="btn quiet" data-t="${i ? 'back' : 'skip'}">${i ? 'Back' : 'Skip tutorial'}</button>`;
+      };
+      bar.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-t]')?.dataset.t;
+        if (!t) return;
+        sound('tap');
+        if (t === 'skip' || (t === 'next' && i === steps.length - 1)) { close(true); return; }
+        i += t === 'next' ? 1 : -1;
+        draw();
+      });
+      draw();
+    },
+  });
+}
+/** Runs the tutorial before somebody's very first game. */
+const firstTime = async () => { if (!load('tutorialSeen', false)) await tutorial(); };
 function help() {
   const c = (kind, n, colour) => card(E.CARDS.find((k) => k.kind === kind && (kind !== 'num' || (k.n === n && k.c === colour))).id, { cls: 'mini' });
   const row = (...list) => `<div class="group">${list.join('')}</div>`;
@@ -222,8 +261,8 @@ function help() {
       <h3>End of a round</h3><p>The round ends when someone runs out of cards. Everyone who laid down moves to their next goal; everyone else tries the same one again. Cards left in your hand cost points: 5 for 1 to 9, 10 for 10 to 12, 15 for a Skip and 25 for a Wild. Low scores are good.</p>
       <p>First to finish every goal wins. If two players finish together, the lower score wins.</p>
       <h3>Journey stars</h3><p>One star for winning, one for playing your very last card, and one for finishing before anyone else does. You can replay any level, any time.</p>`,
-    buttons: [{ label: 'Got it', value: true, main: true }],
-  });
+    buttons: [{ label: 'Got it', value: true, main: true }, { label: 'Show the quick tutorial', value: 'tutorial', quiet: true }],
+  }).then((v) => (v === 'tutorial' ? tutorial() : v));
 }
 async function settingsSheet() {
   const onOff = [['true', 'On'], ['false', 'Off']];
